@@ -330,6 +330,19 @@ def test_darwin_keeps_lsof_name_when_ps_fails():
     assert found == [Listener(2019, "udp", "UNCONN", 50, "caddy")]
 
 
+def test_darwin_no_match_is_empty():
+    assert find_listeners(8080, "tcp", system="darwin", run=lambda argv: CmdResult(1, "")) == []
+
+
+@pytest.mark.parametrize("failure", [CmdResult(124, "", "lsof: timed out"), CmdResult(2, "")])
+def test_darwin_failed_udp_lookup_is_not_a_free_port(failure):
+    def run(argv):
+        return CmdResult(1, "") if argv[2] == "-iTCP:8080" else failure
+
+    with pytest.raises(LookupError, match="udp.*(timed out|exit 2)"):
+        find_listeners(8080, "both", system="darwin", run=run)
+
+
 def test_darwin_missing_lsof():
     with pytest.raises(LookupError):
         find_listeners(

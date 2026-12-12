@@ -518,8 +518,7 @@ def find_linux(
 def find_darwin(port: int, proto: str, run: Runner) -> list[Listener]:
     protos = protos_for(proto)
     listeners: list[Listener] = []
-    failures: list[str] = []
-    saw_lsof = False
+
     commands: list[tuple[str, list[str]]] = []
     if "tcp" in protos:
         commands.append(("tcp", ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"]))
@@ -527,15 +526,11 @@ def find_darwin(port: int, proto: str, run: Runner) -> list[Listener]:
         commands.append(("udp", ["lsof", "-nP", f"-iUDP:{port}"]))
     for kind, argv in commands:
         result = run(argv)
-        if result.returncode == 127:
-            failures.append(result.stderr.strip() or "lsof: not found")
-            continue
-        saw_lsof = True
-        # lsof exits 1 when nothing matches. That is an empty result.
+        # lsof exits 1 when nothing matches.
+        if result.returncode not in (0, 1):
+            detail = result.stderr.strip() or f"lsof exit {result.returncode}"
+            raise LookupError(f"{kind} lookup failed: {detail}")
         listeners.extend(parse_lsof(result.stdout, port, kind))
-    if not saw_lsof:
-        detail = "; ".join(failures) if failures else "lsof is not available"
-        raise LookupError(detail)
     # macOS `ps -o comm=` includes arguments and cuts them off.
     # ucomm is the process name, and it keeps spaces in app names.
     return dedupe(_attach_ps(listeners, run, ps_format="ucomm="))
