@@ -75,6 +75,8 @@ With `--json` and a free port, stdout is `[]` and the same message goes to stder
 
 If the socket is visible but the PID is not, the line uses `pid=?` and `cmd=?`. busy-port does not invent a PID. On Linux that usually means another user owns the process. Run the command as root to read their `/proc/<pid>/fd` entries.
 
+On macOS, `ESTAB` means the UDP socket has a peer. An unconnected UDP socket shows `UNCONN`. Only the local port counts as a match.
+
 ## Exit codes
 
 | Code | Meaning |

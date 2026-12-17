@@ -380,14 +380,16 @@ def parse_lsof(text: str, port: int, proto: str) -> list[Listener]:
             continue
         if parts[7].lower() != proto:
             continue
-        local = parts[8].split("->", 1)[0]
+        local, _, peer = parts[8].partition("->")
         if port_from_addr(local) != port:
             continue
         if proto == "tcp" and "(LISTEN)" not in " ".join(parts[8:]).upper():
             continue
         pid = clean_pid(int(parts[1]))
         cmd = command_basename(parts[0])
-        state = "LISTEN" if proto == "tcp" else "UNCONN"
+        state = "LISTEN"
+        if proto == "udp":
+            state = "ESTAB" if peer else "UNCONN"
         listeners.append(Listener(port, proto, state, pid, cmd))
     return listeners
 

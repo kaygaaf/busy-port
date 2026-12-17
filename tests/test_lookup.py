@@ -277,6 +277,18 @@ def test_parse_lsof_tcp_and_udp():
     assert parse_lsof(udp, 2019, "udp") == [Listener(2019, "udp", "UNCONN", 50, "caddy")]
 
 
+def test_lsof_connected_udp_matches_only_the_local_port():
+    text = (
+        "python 42 user 3u IPv4 1 0t0 UDP 127.0.0.1:53071->127.0.0.1:56103\n"
+        "python 43 user 4u IPv6 2 0t0 UDP [::1]:53071->[::1]:56103\n"
+    )
+    assert parse_lsof(text, 56103, "udp") == []
+    assert parse_lsof(text, 53071, "udp") == [
+        Listener(53071, "udp", "ESTAB", 42, "python"),
+        Listener(53071, "udp", "ESTAB", 43, "python"),
+    ]
+
+
 def test_darwin_uses_lsof_and_ps():
     def run(argv):
         if argv[:2] == ["lsof", "-nP"] and argv[2] == "-iTCP:8080":
