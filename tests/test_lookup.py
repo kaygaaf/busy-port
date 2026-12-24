@@ -210,6 +210,17 @@ def test_ss_fills_pid_when_proc_cannot(tmp_path):
     assert found == [Listener(8080, "tcp", "LISTEN", 1234, "python")]
 
 
+@pytest.mark.parametrize("failed", ["-lptn", "-lpun"])
+def test_ss_partial_failure_is_not_a_free_port(tmp_path, failed):
+    def run(argv):
+        if argv == ["ss", failed]:
+            return CmdResult(124, "", "timed out")
+        return CmdResult(0, "")
+
+    with pytest.raises(LookupError, match=f"ss {failed}: timed out"):
+        find_listeners(8080, "both", system="linux", proc_root=tmp_path, run=run)
+
+
 def test_ss_used_when_proc_net_is_missing(tmp_path):
     proc = tmp_path / "empty-proc"
     proc.mkdir()

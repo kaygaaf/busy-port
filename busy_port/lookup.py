@@ -340,27 +340,25 @@ def listeners_from_ss(
     port: int,
     protos: set[str],
     run: Runner,
-) -> tuple[list[Listener], bool]:
-    """Return (listeners, any_command_succeeded)."""
+) -> list[Listener]:
+    """Require a successful lookup for every requested protocol."""
     commands = []
     if "tcp" in protos:
         commands.append(("tcp", ["ss", "-lptn"]))
     if "udp" in protos:
         commands.append(("udp", ["ss", "-lpun"]))
     listeners: list[Listener] = []
-    ok = False
     errors: list[str] = []
     for proto, argv in commands:
         result = run(argv)
         if result.returncode == 0:
-            ok = True
             listeners.extend(parse_ss(result.stdout, port, proto))
             continue
         detail = result.stderr.strip() or f"exit {result.returncode}"
         errors.append(f"{' '.join(argv)}: {detail}")
-    if not ok and errors:
+    if errors:
         raise LookupError("ss lookup failed: " + "; ".join(errors))
-    return dedupe(listeners), ok
+    return dedupe(listeners)
 
 
 def parse_lsof(text: str, port: int, proto: str) -> list[Listener]:
@@ -501,18 +499,17 @@ def find_linux(
     protos = protos_for(proto)
     from_proc = listeners_from_proc(port, protos, proc_root, run)
     if from_proc is None:
-        from_ss, _ok = listeners_from_ss(port, protos, run)
-        return from_ss
+        return listeners_from_ss(port, protos, run)
     if not from_proc:
         return []
     if any(item.pid is not None for item in from_proc):
         return from_proc
     try:
-        from_ss, ok = listeners_from_ss(port, protos, run)
+        from_ss = listeners_from_ss(port, protos, run)
     except LookupError:
         return from_proc
     with_pid = [item for item in from_ss if item.pid is not None]
-    if ok and with_pid:
+    if with_pid:
         return dedupe(with_pid)
     return from_proc
 
