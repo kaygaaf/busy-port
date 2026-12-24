@@ -87,7 +87,7 @@ On macOS, `ESTAB` means the UDP socket has a peer. An unconnected UDP socket sho
 
 ## Where the data comes from
 
-On Linux, busy-port reads `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/net/udp`, and `/proc/net/udp6`. It maps the socket inode to a PID by scanning `/proc/<pid>/fd`. That works without root for processes you own. If those files are missing, it falls back to `ss -lptn` and `ss -lpun`.
+On Linux, busy-port reads `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/net/udp`, and `/proc/net/udp6`. It maps the socket inode to a PID by scanning `/proc/<pid>/fd`. That works without root for processes you own. If those files are missing, it falls back to `ss -lptn` and `ss -lpun`. In that case, `--proto both` exits with code 2 if either command fails. Try `--proto tcp` or `--proto udp` to check just one protocol.
 
 On macOS it runs `lsof -nP -iTCP:<port> -sTCP:LISTEN`, and `lsof -nP -iUDP:<port>` for UDP. If `lsof` times out, busy-port exits with code 2, even if only one lookup timed out under `--proto both`. The process name comes from `ps -o ucomm=`, so a name like `Google Chrome` stays whole.
 
