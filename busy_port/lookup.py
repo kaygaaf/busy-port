@@ -508,10 +508,12 @@ def find_linux(
         from_ss = listeners_from_ss(port, protos, run)
     except LookupError:
         return from_proc
-    with_pid = [item for item in from_ss if item.pid is not None]
-    if with_pid:
-        return dedupe(with_pid)
-    return from_proc
+    if not any(item.pid is not None for item in from_ss):
+        return from_proc
+    # ss -l can omit connected UDP sockets. Keep states only /proc saw.
+    seen = {(item.proto, item.state) for item in from_ss}
+    missing = [item for item in from_proc if (item.proto, item.state) not in seen]
+    return dedupe(from_ss + missing)
 
 
 def find_darwin(port: int, proto: str, run: Runner) -> list[Listener]:

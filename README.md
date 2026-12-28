@@ -75,7 +75,7 @@ With `--json` and a free port, stdout is `[]` and the same message goes to stder
 
 If the socket is visible but the PID is not, the line uses `pid=?` and `cmd=?`. busy-port does not invent a PID. On Linux that usually means another user owns the process. Run the command as root to read their `/proc/<pid>/fd` entries.
 
-On macOS, `ESTAB` means the UDP socket has a peer. An unconnected UDP socket shows `UNCONN`. Only the local port counts as a match.
+On Linux and macOS, `ESTAB` means the UDP socket has a peer. An unconnected UDP socket shows `UNCONN`. Only the local port counts as a match.
 
 ## Exit codes
 
@@ -87,7 +87,9 @@ On macOS, `ESTAB` means the UDP socket has a peer. An unconnected UDP socket sho
 
 ## Where the data comes from
 
-On Linux, busy-port reads `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/net/udp`, and `/proc/net/udp6`. It maps the socket inode to a PID by scanning `/proc/<pid>/fd`. That works without root for processes you own. If those files are missing, it falls back to `ss -lptn` and `ss -lpun`. In that case, `--proto both` exits with code 2 if either command fails. Try `--proto tcp` or `--proto udp` to check just one protocol.
+On Linux, busy-port reads `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/net/udp`, and `/proc/net/udp6`. It maps the socket inode to a PID by scanning `/proc/<pid>/fd`. That works without root for processes you own. If it finds sockets but no PIDs, it tries `ss` for the process names and PIDs. For example, if `ss` identifies the TCP process on port 53, `--proto both` still shows UDP sockets on that port even when their PIDs are hidden.
+
+If the socket tables are missing, busy-port falls back to `ss -lptn` and `ss -lpun`. In that case, `--proto both` exits with code 2 if either command fails. Try `--proto tcp` or `--proto udp` to check just one protocol.
 
 On macOS it runs `lsof -nP -iTCP:<port> -sTCP:LISTEN`, and `lsof -nP -iUDP:<port>` for UDP. If `lsof` times out, busy-port exits with code 2, even if only one lookup timed out under `--proto both`. The process name comes from `ps -o ucomm=`, so a name like `Google Chrome` stays whole.
 
