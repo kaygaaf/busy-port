@@ -210,6 +210,30 @@ def test_ss_fills_pid_when_proc_cannot(tmp_path):
     assert found == [Listener(8080, "tcp", "LISTEN", 1234, "python")]
 
 
+def test_ss_pid_for_tcp_does_not_hide_udp(tmp_path):
+    proc = make_proc(
+        tmp_path,
+        {
+            "tcp": HEADER + proc_line(53, "0A", "1"),
+            "udp": HEADER + proc_line(53, "07", "2") + proc_line(53, "01", "3"),
+        },
+        {},
+    )
+
+    def run(argv):
+        if argv == ["ss", "-lptn"]:
+            return CmdResult(0, 'LISTEN 0 128 *:53 *:* users:(("named",pid=8,fd=2))\n')
+        assert argv == ["ss", "-lpun"]
+        return CmdResult(0, "UNCONN 0 0 *:53 *:*\n")
+
+    found = find_listeners(53, "both", system="linux", proc_root=proc, run=run)
+    assert found == [
+        Listener(53, "tcp", "LISTEN", 8, "named"),
+        Listener(53, "udp", "UNCONN", None, None),
+        Listener(53, "udp", "ESTAB", None, None),
+    ]
+
+
 @pytest.mark.parametrize("failed", ["-lptn", "-lpun"])
 def test_ss_partial_failure_is_not_a_free_port(tmp_path, failed):
     def run(argv):
